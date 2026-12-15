@@ -562,6 +562,10 @@ textarea { font-size: 15px; min-height: 135px; }
 .metric-row .metric-copy > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: #374151; font-size: 13px; }
 .metric-copy small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .lab-metric-description { min-height: 36px; margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.quality-report-error { display: grid; justify-items: start; gap: 12px; }
+.quality-report-error > svg { color: #4b5563; }
+.quality-report-error h2 { margin: 0; font-size: 20px; }
+.quality-report-error p { max-width: 520px; margin: 0; color: var(--muted); line-height: 1.6; }
 .knowledge-card > .section-heading p { max-width: 610px; }
 .upload-dropzone { min-height: 220px; }
 .upload-dropzone > strong { font-size: 16px; }

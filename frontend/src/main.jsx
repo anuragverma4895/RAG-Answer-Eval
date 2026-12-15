@@ -21,6 +21,28 @@ const EMPTY_STATS = {
 };
 const ACCEPTED_EXTENSIONS = [".pdf", ".txt", ".md", ".markdown"];
 
+class QualityReportBoundary extends React.Component {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("Quality Report failed to render", error, info.componentStack);
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return <section className="card quality-report-error" role="alert">
+      <BarChart3 size={24} />
+      <h2>Quality report could not be displayed</h2>
+      <p>Your saved documents and answers are still available. Reload the report to try again.</p>
+      <button className="button button-outline" type="button" onClick={() => window.location.reload()}>Reload page</button>
+    </section>;
+  }
+}
+
 function formatError(detail) {
   if (typeof detail === "string" && detail.trim()) return detail;
   if (Array.isArray(detail)) {
@@ -320,7 +342,7 @@ function App() {
         )}
 
         {active === "Knowledge Base" && <KnowledgeBase docs={docs} onUpload={uploadFiles} uploading={uploading} onDelete={removeDocument} />}
-        {active === "Evaluation Lab" && <EvaluationLab runs={runs} stats={stats} />}
+        {active === "Evaluation Lab" && <QualityReportBoundary><EvaluationLab runs={runs} stats={stats} /></QualityReportBoundary>}
         {active === "Runs" && <RunsPage runs={runs} selectedRun={selectedRun} onSelect={setSelectedRun} />}
         <footer className="page-footer"><span>RAG Answer Eval</span><span>Quality scores are AI-generated signals; always review the source context.</span></footer>
       </main>
@@ -436,6 +458,8 @@ function KnowledgeBase({ docs, onUpload, uploading, onDelete }) {
 }
 
 function EvaluationLab({ runs, stats }) {
+  const savedRuns = Array.isArray(runs) ? runs.filter((run) => run && typeof run === "object") : [];
+  const summary = stats && typeof stats === "object" ? { ...EMPTY_STATS, ...stats } : EMPTY_STATS;
   const metrics = [
     { label: "Overall quality", key: "overall_score", icon: Gauge, description: "Combined score for each answer." },
     { label: "Question match", key: "answer_relevance", icon: Search, description: "Did the answer address the question?" },
@@ -443,20 +467,20 @@ function EvaluationLab({ runs, stats }) {
     { label: "Search quality", key: "context_precision", icon: FileSearch, description: "Were useful passages found?" },
     { label: "Key details", key: "completeness", icon: CheckCircle2, description: "Did the answer include important details?" }
   ];
-  const average = (key) => runs.length ? Math.round(runs.reduce((sum, run) => sum + Number(run[key] || 0), 0) / runs.length) : 0;
-  const avgLatency = runs.length ? Math.round(runs.reduce((sum, run) => sum + Number(run.latency_ms || 0), 0) / runs.length) : 0;
+  const average = (key) => savedRuns.length ? Math.round(savedRuns.reduce((sum, run) => sum + (Number(run[key]) || 0), 0) / savedRuns.length) : 0;
+  const avgLatency = savedRuns.length ? Math.round(savedRuns.reduce((sum, run) => sum + (Number(run.latency_ms) || 0), 0) / savedRuns.length) : 0;
   return <div className="lab-layout">
     <section className="card">
-      <div className="section-heading"><div><span className="section-kicker">AGGREGATED SCORES</span><h2>Answer quality metrics</h2><p>Calculated from the latest {runs.length} saved evaluation runs.</p></div><span className="tag">{runs.length} saved runs</span></div>
-      {!runs.length ? <EmptyState icon={BarChart3} title="No evaluation data yet" detail="Run a question in Playground after indexing a document." /> :
+      <div className="section-heading"><div><span className="section-kicker">AGGREGATED SCORES</span><h2>Answer quality metrics</h2><p>Calculated from the latest {savedRuns.length} saved evaluation runs.</p></div><span className="tag">{savedRuns.length} saved runs</span></div>
+      {!savedRuns.length ? <EmptyState icon={BarChart3} title="No evaluation data yet" detail="Ask a question from the Ask Questions page. Your score report will appear here." /> :
         <div className="lab-metrics">{metrics.map(({ label, key, icon: Icon, description }) => <article className="lab-metric-card" key={key}><div className="lab-metric-title"><span className="small-icon"><Icon size={16} /></span><span>{label}</span></div><p className="lab-metric-description">{description}</p><div className="lab-metric-value">{average(key)}<small>/100</small></div><MetricBar label="Average score" value={average(key)} /></article>)}</div>}
     </section>
     <section className="card">
       <div className="section-heading"><div><span className="section-kicker">RUN HEALTH</span><h2>Evaluation activity</h2><p>Operational indicators from saved pipeline executions.</p></div><Activity size={21} className="heading-icon" /></div>
-      <div className="activity-grid"><div className="activity-stat"><span>Total saved evaluations</span><strong>{stats.evaluations}</strong><small>Recent runs are listed below</small></div><div className="activity-stat"><span>Average full-pipeline latency</span><strong>{runs.length ? (avgLatency / 1000).toFixed(2) + "s" : "—"}</strong><small>Includes retrieval, generation, and scoring</small></div></div>
-      {!runs.length ? <EmptyState icon={Clock3} title="No activity to chart" detail="Your evaluations and latency summary will appear after the first run." /> :
-        <div className="recent-outcomes"><div className="subheading"><div><Clock3 size={17} /><h3>Recent outcomes</h3></div><span>Latest {Math.min(runs.length, 5)}</span></div>
-          {runs.slice(0, 5).map((run) => <div className="outcome-row" key={run.id}><div><strong>{run.question}</strong><small>{formatDate(run.created_at)} · {run.model}</small></div><div className="outcome-score"><strong>{run.overall_score}/100</strong><span>{run.verdict || scoreLabel(run.overall_score)}</span></div></div>)}
+      <div className="activity-grid"><div className="activity-stat"><span>Total saved evaluations</span><strong>{summary.evaluations}</strong><small>Recent runs are listed below</small></div><div className="activity-stat"><span>Average full-pipeline latency</span><strong>{savedRuns.length ? (avgLatency / 1000).toFixed(2) + "s" : "—"}</strong><small>Includes retrieval, generation, and scoring</small></div></div>
+      {!savedRuns.length ? <EmptyState icon={Clock3} title="No activity to chart" detail="Your question history and response time will appear after your first answered question." /> :
+        <div className="recent-outcomes"><div className="subheading"><div><Clock3 size={17} /><h3>Recent outcomes</h3></div><span>Latest {Math.min(savedRuns.length, 5)}</span></div>
+          {savedRuns.slice(0, 5).map((run) => <div className="outcome-row" key={run.id}><div><strong>{run.question}</strong><small>{formatDate(run.created_at)} · {run.model}</small></div><div className="outcome-score"><strong>{run.overall_score}/100</strong><span>{run.verdict || scoreLabel(run.overall_score)}</span></div></div>)}
         </div>}
     </section>
   </div>;
