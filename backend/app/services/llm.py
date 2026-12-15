@@ -1,4 +1,5 @@
 import json
+import math
 
 from google import genai
 from google.genai import types
@@ -95,11 +96,14 @@ CONTEXT DATA:
 
     fields = ["answer_relevance", "faithfulness", "context_precision", "completeness", "overall_score"]
     for field in fields:
+        value = data.get(field)
         try:
-            value = int(float(data.get(field, 0)))
-        except (TypeError, ValueError):
-            value = 0
-        data[field] = max(0, min(100, value))
+            numeric_value = float(value)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(f"The evaluation model returned an invalid {field} score.") from exc
+        if not math.isfinite(numeric_value) or not numeric_value.is_integer():
+            raise RuntimeError(f"The evaluation model returned an invalid {field} score.")
+        data[field] = max(0, min(100, int(numeric_value)))
     allowed_verdicts = {"Excellent", "Good", "Needs review", "Poor"}
     verdict = str(data.get("verdict", "Needs review"))
     data["verdict"] = verdict if verdict in allowed_verdicts else "Needs review"
