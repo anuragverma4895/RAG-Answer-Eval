@@ -43,6 +43,9 @@ def query_rag(request: QueryRequest):
         answer = generate_answer(request.question, context)
         evaluation = evaluate(request.question, answer, context)
     except RuntimeError as exc:
+        if "client has been closed" in str(exc).lower():
+            logger.exception("Gemini client closed before completing the request")
+            raise HTTPException(503, "The AI connection ended before the answer was ready. Please try again.")
         raise HTTPException(503, str(exc))
     except Exception:
         logger.exception("Gemini generation/evaluation failed")

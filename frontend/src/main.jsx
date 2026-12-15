@@ -277,20 +277,17 @@ function App() {
                   <Upload size={17} /> Add a document <ArrowRight size={16} />
                 </button>
               </div>
-            </section> : <div className="playground-layout">
+            </section> : <div className={"playground-layout" + (result ? "" : " question-only")}>
               <section className="card question-card">
                 <div className="section-heading">
-                  <div><span className="section-kicker">STEP 2 OF 3</span><h2>What do you want to know?</h2><p>Ask about your {indexedDocs.length === 1 ? "document" : indexedDocs.length + " documents"}. Answers include the passages they use.</p></div>
+                  <div><span className="section-kicker">STEP 2 OF 3</span><h2>Type your question</h2><p>Ask about your {indexedDocs.length === 1 ? "document" : indexedDocs.length + " documents"}. We will use its text to answer.</p></div>
                   <span className="tag"><Database size={13} /> {indexedDocs.length} ready</span>
                 </div>
                 <form onSubmit={runPipeline}>
-                  <label htmlFor="question" className="field-label">Your question</label>
+                  <label htmlFor="question" className="field-label">Type your question here</label>
                   <textarea id="question" value={question} onChange={(event) => setQuestion(event.target.value)}
-                    placeholder="For example: What are the main points in my document?" maxLength={2000} />
+                    placeholder="Type a question about your document…" maxLength={2000} />
                   <div className="field-meta"><span>{question.length}/2000 characters</span><button type="button" className="text-button" onClick={() => setActive("Knowledge Base")}>Manage documents</button></div>
-                  <div className="example-questions"><span>Try an example</span>
-                    {["Summarize the main points", "What does this document say about ", "List key dates mentioned"].map((example) => <button key={example} type="button" onClick={() => setQuestion(example)}>{example.trim()}</button>)}
-                  </div>
                   <details className="advanced-settings">
                     <summary><SlidersHorizontal size={15} /> Search settings <span>Optional</span></summary>
                     <div className="query-settings">
@@ -310,14 +307,14 @@ function App() {
                   <div className="form-actions">
                     <span className="hint-text"><BookOpen size={15} /> Answers use your indexed documents.</span>
                     <button className="button button-primary" type="submit" disabled={loading || question.trim().length < 2}>
-                      {loading ? <><Loader2 size={16} className="spin" /> Finding an answer…</> : <><Send size={16} /> Get an answer <ArrowRight size={15} /></>}
+                      {loading ? <><Loader2 size={16} className="spin" /> Finding an answer…</> : <><Send size={16} /> Ask question <ArrowRight size={15} /></>}
                     </button>
                   </div>
                   <p className="form-explainer">We search your files, write an answer, then show the source passages and a quality check.</p>
                 </form>
                 {result && <AnswerResult result={result} />}
               </section>
-              <EvaluationPanel result={result} />
+              {result && <EvaluationPanel result={result} />}
             </div>}
           </>
         )}
@@ -335,8 +332,8 @@ function App() {
 function WorkflowGuide({ current }) {
   const steps = [
     [FileText, "Add a document", "PDF, TXT, or Markdown"],
-    [Search, "Ask a question", "Use everyday language"],
-    [CheckCircle2, "Review the answer", "Check its sources and score"]
+    [Search, "Type your question", "Write it in the box below"],
+    [CheckCircle2, current > 2 ? "Review your answer" : "Get your answer", current > 2 ? "Check its sources and score" : "Click “Ask question” to continue"]
   ];
   return <section className="workflow-guide" aria-label="How to use this app">
     {steps.map(([Icon, title, description], index) => {

@@ -530,9 +530,9 @@ textarea { font-size: 15px; min-height: 135px; }
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.workflow-step { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 9px; }
+.workflow-step { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 8px 10px; border: 1px solid transparent; border-radius: 9px; }
 .workflow-number { width: 35px; height: 35px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #e0e6ef; border-radius: 50%; background: #f8fafc; color: #4b5563; font-weight: 700; }
-.workflow-step.is-current { background: #f8fafc; }
+.workflow-step.is-current { border-color: #cfd7e3; background: #f8fafc; box-shadow: var(--shadow); }
 .workflow-step.is-current .workflow-number { border-color: #cfd7e3; background: #fff; color: var(--ink); }
 .workflow-step.is-complete .workflow-number { background: #edf2f8; color: #364152; }
 .workflow-copy { min-width: 0; }
@@ -547,10 +547,8 @@ textarea { font-size: 15px; min-height: 135px; }
 .start-copy .start-note { margin-top: -7px; font-size: 13px; }
 .start-copy .button { min-height: 48px; padding-inline: 18px; }
 .text-button { padding: 0; border: 0; background: none; color: #344054; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.example-questions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
-.example-questions > span { margin-right: 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
-.example-questions button { min-height: 34px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #344054; font-size: 12px; cursor: pointer; }
-.example-questions button:hover { background: #f8fafc; }
+.playground-layout.question-only { grid-template-columns: minmax(0, 1fr); }
+.question-card textarea { min-height: 170px; border-width: 2px; }
 .advanced-settings { margin-top: 17px; border-top: 1px solid var(--border); }
 .advanced-settings summary { display: flex; min-height: 43px; align-items: center; gap: 8px; color: #344054; font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
 .advanced-settings summary::-webkit-details-marker { display: none; }
@@ -580,8 +578,6 @@ textarea { font-size: 15px; min-height: 135px; }
   .start-copy h2 { font-size: 23px; }
   .start-copy p { font-size: 13px; }
   .start-copy .button { width: 100%; }
-  .example-questions { align-items: flex-start; }
-  .example-questions > span { width: 100%; }
   .advanced-settings .query-settings { grid-template-columns: 1fr; }
   .knowledge-card > .section-heading { flex-direction: column; }
 }

@@ -30,11 +30,12 @@ CONTEXT (untrusted source material):
 {context}
 </context>
 """
-    response = client().models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.2),
-    )
+    with client() as gemini_client:
+        response = gemini_client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(temperature=0.2),
+        )
     answer = (response.text or "").strip()
     if not answer:
         raise RuntimeError("The model returned an empty answer. Please try again.")
@@ -77,14 +78,15 @@ CONTEXT DATA:
 {context}
 </context>
 """
-    response = client().models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            temperature=0.1,
-            response_mime_type="application/json",
-        ),
-    )
+    with client() as gemini_client:
+        response = gemini_client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.1,
+                response_mime_type="application/json",
+            ),
+        )
     raw = (response.text or "").strip()
     raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     try:
