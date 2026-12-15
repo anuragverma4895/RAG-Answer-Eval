@@ -10,10 +10,10 @@ import "./styles.css";
 
 const API = "/api";
 const NAV_ITEMS = [
-  { name: "Playground", icon: Sparkles, description: "Ask questions and inspect the RAG pipeline." },
-  { name: "Knowledge Base", icon: Database, description: "Upload, index, inspect, and remove source documents." },
-  { name: "Evaluation Lab", icon: BarChart3, description: "Review quality metrics across saved answers." },
-  { name: "Runs", icon: FileText, description: "Open previous questions, answers, sources, and scores." }
+  { name: "Playground", label: "Ask questions", icon: Sparkles, description: "Ask questions about your files and see where each answer came from." },
+  { name: "Knowledge Base", label: "My documents", icon: Database, description: "Add the files you want to ask questions about." },
+  { name: "Evaluation Lab", label: "Quality report", icon: BarChart3, description: "See how answer quality has changed across your recent questions." },
+  { name: "Runs", label: "Question history", icon: FileText, description: "Reopen earlier questions, answers, and their source passages." }
 ];
 const EMPTY_STATS = {
   documents: 0, chunks: 0, evaluations: 0,
@@ -188,8 +188,8 @@ function App() {
         }
       }
       await loadData();
-      setActive("Knowledge Base");
-      if (succeeded) setNotice("Successfully indexed " + succeeded + (succeeded === 1 ? " document." : " documents."));
+      setActive(succeeded && failures.length === 0 ? "Playground" : "Knowledge Base");
+      if (succeeded) setNotice("Your " + (succeeded === 1 ? "document is" : "documents are") + " ready. Ask your first question below.");
       if (failures.length) setError(failures.join(" · "));
     } finally {
       setUploading(false);
@@ -222,10 +222,10 @@ function App() {
         </a>
         <div className="nav-label">WORKSPACE</div>
         <nav className="sidebar-nav" aria-label="Main navigation">
-          {NAV_ITEMS.map(({ name, icon: Icon }) => (
+          {NAV_ITEMS.map(({ name, label, icon: Icon }) => (
             <button key={name} type="button" onClick={() => { setActive(name); setError(""); setNotice(""); }}
               className={"nav-item" + (active === name ? " active" : "")} aria-current={active === name ? "page" : undefined}>
-              <Icon size={18} strokeWidth={1.8} /><span>{name}</span>
+              <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
               {name === "Runs" && runs.length > 0 && <span className="nav-count">{runs.length}</span>}
             </button>
           ))}
@@ -243,8 +243,8 @@ function App() {
       <main className="main-content">
         <header className="page-header">
           <div className="page-heading">
-            <div className="eyebrow">RETRIEVAL · GENERATION · EVALUATION</div>
-            <h1>{activePage.name}</h1>
+            <div className="eyebrow">YOUR DOCUMENT QUESTION WORKSPACE</div>
+            <h1>{activePage.label}</h1>
             <p>{activePage.description}</p>
           </div>
           <button className="button button-outline" type="button" onClick={refresh} disabled={refreshing}>
@@ -256,51 +256,70 @@ function App() {
         {error && <div className="alert alert-error" role="alert"><AlertCircle size={17} /><span>{error}</span><button type="button" aria-label="Dismiss error" onClick={() => setError("")}><X size={15} /></button></div>}
         {notice && <div className="alert alert-success" role="status"><CheckCircle2 size={17} /><span>{notice}</span><button type="button" aria-label="Dismiss notice" onClick={() => setNotice("")}><X size={15} /></button></div>}
 
-        <section className="stats-grid" aria-label="Workspace statistics">
-          <StatCard icon={Database} label="Indexed documents" value={stats.documents} helper={stats.chunks + " searchable chunks"} />
-          <StatCard icon={Gauge} label="Average quality" value={stats.evaluations ? stats.average_score + "/100" : "—"} helper={stats.evaluations + " saved evaluations"} />
-          <StatCard icon={ShieldCheck} label="Faithfulness" value={stats.evaluations ? stats.groundedness + "%" : "—"} helper="Average context support score" />
-          <StatCard icon={Activity} label="Average latency" value={stats.evaluations ? (stats.average_latency_ms / 1000).toFixed(2) + "s" : "—"} helper="Retrieval, generation and evaluation" />
-        </section>
+        {active === "Evaluation Lab" && <section className="stats-grid" aria-label="Workspace statistics">
+          <StatCard icon={Database} label="Ready documents" value={stats.documents} helper={stats.chunks + " searchable passages"} />
+          <StatCard icon={Gauge} label="Average answer score" value={stats.evaluations ? stats.average_score + "/100" : "—"} helper={stats.evaluations + " saved answers"} />
+          <StatCard icon={ShieldCheck} label="Source support" value={stats.evaluations ? stats.groundedness + "%" : "—"} helper="How well answers match their sources" />
+          <StatCard icon={Activity} label="Average time" value={stats.evaluations ? (stats.average_latency_ms / 1000).toFixed(2) + "s" : "—"} helper="Search, answer, and quality check" />
+        </section>}
 
         {active === "Playground" && (
-          <div className="playground-layout">
-            <section className="card question-card">
-              <div className="section-heading">
-                <div><span className="section-kicker">ASK YOUR DATA</span><h2>Ask the knowledge base</h2><p>Get an answer with source passages and a quality report.</p></div>
-                <span className="tag tag-blue"><Sparkles size={13} /> RAG pipeline</span>
+          <>
+            <WorkflowGuide current={result ? 3 : indexedDocs.length ? 2 : 1} />
+            {!indexedDocs.length ? <section className="card start-card">
+              <span className="start-icon"><FileText size={24} /></span>
+              <div className="start-copy">
+                <span className="section-kicker">STEP 1 OF 3</span>
+                <h2>Start by adding a document</h2>
+                <p>Choose a PDF, text file, or Markdown file. The app will read it so you can ask questions about what it says.</p>
+                {docs.some((doc) => doc.status === "failed") && <p className="start-note">A file could not be indexed. Check its status under My documents.</p>}
+                <button className="button button-primary" type="button" onClick={() => setActive("Knowledge Base")}>
+                  <Upload size={17} /> Add a document <ArrowRight size={16} />
+                </button>
               </div>
-              <form onSubmit={runPipeline}>
-                <label htmlFor="question" className="field-label">Your question</label>
-                <textarea id="question" value={question} onChange={(event) => setQuestion(event.target.value)}
-                  placeholder="For example: What is the refund policy in the uploaded document?" maxLength={2000} />
-                <div className="field-meta"><span>{question.length}/2000 characters</span><span>{indexedDocs.length} indexed document{indexedDocs.length === 1 ? "" : "s"} available</span></div>
-                <div className="query-settings">
-                  <div className="setting-control">
-                    <label htmlFor="top-k"><SlidersHorizontal size={15} /> Retrieved chunks</label>
-                    <select id="top-k" value={topK} onChange={(event) => setTopK(Number(event.target.value))}>
-                      {[1, 3, 5, 7, 10].map((value) => <option key={value} value={value}>{value} chunks</option>)}
-                    </select>
-                  </div>
-                  <div className="setting-control threshold-control">
-                    <label htmlFor="threshold">Minimum relevance <strong>{threshold.toFixed(2)}</strong></label>
-                    <input id="threshold" type="range" min="0" max="1" step="0.05" value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
-                    <span className="setting-hint">Lower values retrieve more results; higher values are stricter.</span>
-                  </div>
+            </section> : <div className="playground-layout">
+              <section className="card question-card">
+                <div className="section-heading">
+                  <div><span className="section-kicker">STEP 2 OF 3</span><h2>What do you want to know?</h2><p>Ask about your {indexedDocs.length === 1 ? "document" : indexedDocs.length + " documents"}. Answers include the passages they use.</p></div>
+                  <span className="tag"><Database size={13} /> {indexedDocs.length} ready</span>
                 </div>
-                <div className="form-actions">
-                  <span className="hint-text"><BookOpen size={15} /> Uses only indexed source material</span>
-                  <button className="button button-primary" type="submit" disabled={loading || !indexedDocs.length || question.trim().length < 2}>
-                    {loading ? <><Loader2 size={16} className="spin" /> Running pipeline…</> : <><Send size={16} /> Run evaluation <ArrowRight size={15} /></>}
-                  </button>
-                </div>
-              </form>
-              {!indexedDocs.length && <div className="inline-empty"><Database size={18} /><span><strong>No indexed documents yet.</strong> Add a PDF, TXT, or Markdown file in Knowledge Base to start.</span><button type="button" onClick={() => setActive("Knowledge Base")}>Open Knowledge Base <ArrowRight size={14} /></button></div>}
-
-              {result && <AnswerResult result={result} />}
-            </section>
-            <EvaluationPanel result={result} />
-          </div>
+                <form onSubmit={runPipeline}>
+                  <label htmlFor="question" className="field-label">Your question</label>
+                  <textarea id="question" value={question} onChange={(event) => setQuestion(event.target.value)}
+                    placeholder="For example: What are the main points in my document?" maxLength={2000} />
+                  <div className="field-meta"><span>{question.length}/2000 characters</span><button type="button" className="text-button" onClick={() => setActive("Knowledge Base")}>Manage documents</button></div>
+                  <div className="example-questions"><span>Try an example</span>
+                    {["Summarize the main points", "What does this document say about ", "List key dates mentioned"].map((example) => <button key={example} type="button" onClick={() => setQuestion(example)}>{example.trim()}</button>)}
+                  </div>
+                  <details className="advanced-settings">
+                    <summary><SlidersHorizontal size={15} /> Search settings <span>Optional</span></summary>
+                    <div className="query-settings">
+                      <div className="setting-control">
+                        <label htmlFor="top-k">Number of passages to search</label>
+                        <select id="top-k" value={topK} onChange={(event) => setTopK(Number(event.target.value))}>
+                          {[1, 3, 5, 7, 10].map((value) => <option key={value} value={value}>{value} passages</option>)}
+                        </select>
+                      </div>
+                      <div className="setting-control threshold-control">
+                        <label htmlFor="threshold">How closely a passage must match <strong>{threshold.toFixed(2)}</strong></label>
+                        <input id="threshold" type="range" min="0" max="1" step="0.05" value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
+                        <span className="setting-hint">A lower setting finds more possible matches. You can leave this as it is.</span>
+                      </div>
+                    </div>
+                  </details>
+                  <div className="form-actions">
+                    <span className="hint-text"><BookOpen size={15} /> Answers use your indexed documents.</span>
+                    <button className="button button-primary" type="submit" disabled={loading || question.trim().length < 2}>
+                      {loading ? <><Loader2 size={16} className="spin" /> Finding an answer…</> : <><Send size={16} /> Get an answer <ArrowRight size={15} /></>}
+                    </button>
+                  </div>
+                  <p className="form-explainer">We search your files, write an answer, then show the source passages and a quality check.</p>
+                </form>
+                {result && <AnswerResult result={result} />}
+              </section>
+              <EvaluationPanel result={result} />
+            </div>}
+          </>
         )}
 
         {active === "Knowledge Base" && <KnowledgeBase docs={docs} onUpload={uploadFiles} uploading={uploading} onDelete={removeDocument} />}
@@ -308,26 +327,40 @@ function App() {
         {active === "Runs" && <RunsPage runs={runs} selectedRun={selectedRun} onSelect={setSelectedRun} />}
         <footer className="page-footer"><span>RAG Answer Eval</span><span>Quality scores are AI-generated signals; always review the source context.</span></footer>
       </main>
-      {uploading && <div className="busy-banner"><Loader2 size={16} className="spin" /> Uploading and indexing document(s)…</div>}
+      {uploading && <div className="busy-banner"><Loader2 size={16} className="spin" /> Reading your files… this may take a moment.</div>}
     </div>
   );
 }
 
-function StatCard({ icon: Icon, label, value, helper }) {
-  return <article className="stat-card"><span className="stat-icon"><Icon size={17} /></span><span className="stat-label">{label}</span><strong className="stat-value">{value}</strong><small>{helper}</small></article>;
+function WorkflowGuide({ current }) {
+  const steps = [
+    [FileText, "Add a document", "PDF, TXT, or Markdown"],
+    [Search, "Ask a question", "Use everyday language"],
+    [CheckCircle2, "Review the answer", "Check its sources and score"]
+  ];
+  return <section className="workflow-guide" aria-label="How to use this app">
+    {steps.map(([Icon, title, description], index) => {
+      const number = index + 1;
+      const complete = number < current;
+      return <div className={"workflow-step" + (number === current ? " is-current" : "") + (complete ? " is-complete" : "")} key={title}>
+        <span className="workflow-number">{complete ? <CheckCircle2 size={19} /> : number}</span>
+        <span className="workflow-copy"><strong>{title}</strong><small>{description}</small></span>
+      </div>;
+    })}
+  </section>;
 }
 
 function AnswerResult({ result }) {
   const evaluation = result.evaluation || {};
   return <div className="answer-results">
-    <div className="result-topline"><div><span className="section-kicker">PIPELINE RESULT</span><h3>Generated answer</h3></div><span className="score-pill"><CheckCircle2 size={15} /> {evaluation.overall_score ?? "—"}/100</span></div>
+    <div className="result-topline"><div><span className="section-kicker">STEP 3 OF 3</span><h3>Your answer</h3></div><span className="score-pill"><CheckCircle2 size={15} /> {evaluation.overall_score ?? "—"}/100</span></div>
     <div className="pipeline-steps">
-      {["Question", "Embeddings", "Vector search", "Gemini answer", "Quality check"].map((step, index) => <React.Fragment key={step}><span><CheckCircle2 size={13} />{step}</span>{index < 4 && <i>›</i>}</React.Fragment>)}
+      {["Question received", "Sources found", "Answer written", "Quality checked"].map((step, index) => <React.Fragment key={step}><span><CheckCircle2 size={13} />{step}</span>{index < 3 && <i>›</i>}</React.Fragment>)}
     </div>
     <div className="answer-box">{result.answer}</div>
     <div className="answer-meta"><span><Clock3 size={14} /> {result.latency_ms} ms total latency</span><span>{result.model}</span><span>Run #{result.evaluation_id}</span></div>
     <div className="source-section">
-      <div className="subheading"><div><FileSearch size={17} /><h3>Retrieved source context</h3></div><span>{(result.retrieved_context || []).length} chunk(s)</span></div>
+      <div className="subheading"><div><FileSearch size={17} /><h3>Text used to answer</h3></div><span>{(result.retrieved_context || []).length} passage(s)</span></div>
       {(result.retrieved_context || []).map((chunk) => <SourceCard key={chunk.id} source={chunk} />)}
       {!result.retrieved_context?.length && <p className="muted-text">No source context was returned.</p>}
     </div>
@@ -337,27 +370,27 @@ function AnswerResult({ result }) {
 function EvaluationPanel({ result }) {
   const evaluation = result?.evaluation;
   const metrics = [
-    ["Answer relevance", evaluation?.answer_relevance],
-    ["Faithfulness", evaluation?.faithfulness],
-    ["Context precision", evaluation?.context_precision],
-    ["Completeness", evaluation?.completeness]
+    ["Answers your question", evaluation?.answer_relevance, "Does the answer address what you asked?"],
+    ["Supported by your files", evaluation?.faithfulness, "Are its claims backed by the source text?"],
+    ["Found useful passages", evaluation?.context_precision, "Did the search find the right parts of your files?"],
+    ["Includes key details", evaluation?.completeness, "Does it cover the important information?" ]
   ];
   return <section className="card evaluation-panel">
-    <div className="section-heading"><div><span className="section-kicker">QUALITY REPORT</span><h2>Evaluation snapshot</h2><p>Scores from a separate model evaluation call.</p></div><BarChart3 size={21} className="heading-icon" /></div>
-    {!evaluation ? <EmptyState icon={BarChart3} title="No evaluation yet" detail="Run a question to see relevance, faithfulness, precision, and completeness." /> :
+    <div className="section-heading"><div><span className="section-kicker">ANSWER QUALITY</span><h2>How good is this answer?</h2><p>A quick check of how useful and well-supported it is.</p></div><BarChart3 size={21} className="heading-icon" /></div>
+    {!evaluation ? <EmptyState icon={BarChart3} title="Your quality check will appear here" detail="After you ask a question, see how well the answer matches your question and the source passages." /> :
       <>
         <div className="score-summary"><div className="score-circle" style={{ "--score": Math.max(0, Math.min(100, Number(evaluation.overall_score) || 0)) + "%" }}><div><strong>{evaluation.overall_score}</strong><span>out of 100</span></div></div><div className="score-caption"><strong>{evaluation.verdict || scoreLabel(evaluation.overall_score)}</strong><span>Overall answer quality</span></div></div>
-        <div className="metric-bars">{metrics.map(([name, value]) => <MetricBar key={name} label={name} value={value} />)}</div>
-        <div className="reasoning-box"><ShieldCheck size={17} /><div><strong>Evaluator reasoning</strong><p>{evaluation.reasoning || "No explanation was returned."}</p></div></div>
+        <div className="metric-bars">{metrics.map(([name, value, description]) => <MetricBar key={name} label={name} value={value} description={description} />)}</div>
+        <div className="reasoning-box"><ShieldCheck size={17} /><div><strong>Why it received this score</strong><p>{evaluation.reasoning || "No explanation was returned."}</p></div></div>
         {!!evaluation.issues?.length && <div className="issues-box"><div><AlertCircle size={16} /><strong>Potential issues</strong></div><ul>{evaluation.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></div>}
         <p className="evaluation-disclaimer">These are model-generated assessments, not guaranteed ground truth.</p>
       </>}
   </section>;
 }
 
-function MetricBar({ label, value }) {
+function MetricBar({ label, value, description }) {
   const score = Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 0;
-  return <div className="metric-row"><div><span>{label}</span><strong>{value == null ? "—" : score + "%"}</strong></div><div className="metric-track"><span style={{ width: score + "%" }} /></div></div>;
+  return <div className="metric-row"><div className="metric-copy"><div><span>{label}</span><strong>{value == null ? "—" : score + "%"}</strong></div>{description && <small>{description}</small>}</div><div className="metric-track"><span style={{ width: score + "%" }} /></div></div>;
 }
 
 function SourceCard({ source }) {
@@ -379,24 +412,24 @@ function KnowledgeBase({ docs, onUpload, uploading, onDelete }) {
   const visibleDocs = docs.filter((doc) => filter === "all" || doc.status === filter);
   return <section className="card knowledge-card">
     <div className="section-heading">
-      <div><span className="section-kicker">SOURCE MANAGEMENT</span><h2>Knowledge base</h2><p>Each indexed document is split into chunks for semantic search.</p></div>
-      <label className={"button button-primary upload-button" + (uploading ? " is-disabled" : "")}><Upload size={16} />{uploading ? "Indexing…" : "Choose files"}<input type="file" accept=".pdf,.txt,.md,.markdown" multiple disabled={uploading} onChange={(event) => { onUpload(event.target.files); event.target.value = ""; }} /></label>
+      <div><span className="section-kicker">STEP 1 OF 3 · ADD YOUR FILES</span><h2>My documents</h2><p>Choose the files you want to ask questions about. When they are ready, we will take you to the question screen.</p></div>
+      <label className={"button button-primary upload-button" + (uploading ? " is-disabled" : "")}><Upload size={16} />{uploading ? "Preparing files…" : "Browse files"}<input type="file" accept=".pdf,.txt,.md,.markdown" multiple disabled={uploading} onChange={(event) => { onUpload(event.target.files); event.target.value = ""; }} /></label>
     </div>
     <div className={"upload-dropzone" + (dragging ? " drag-active" : "") + (uploading ? " drop-disabled" : "")}
       onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true); }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); if (!uploading) onUpload(event.dataTransfer.files); }}>
-      <span className="upload-icon"><Upload size={22} /></span><strong>Drop files here to index them</strong>
-      <p>PDF, TXT, and Markdown · up to the configured upload size · select multiple files</p>
-      <span className="drop-note">Text is extracted, chunked, embedded, and stored in the vector database.</span>
+      <span className="upload-icon"><Upload size={22} /></span><strong>Drag files here, or use “Browse files”</strong>
+      <p>PDF, TXT, or Markdown · You can choose more than one file</p>
+      <span className="drop-note">We will prepare your files so the app can search their contents.</span>
     </div>
-    <div className="list-toolbar"><div><h3>Documents <span>{docs.length}</span></h3><p>{indexedCount} successfully indexed · {docs.length - indexedCount} pending or failed</p></div>
+    <div className="list-toolbar"><div><h3>Added files <span>{docs.length}</span></h3><p>{indexedCount} ready to answer questions · {docs.length - indexedCount} still processing or needs attention</p></div>
       <label className="filter-label">Show <select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All documents</option><option value="indexed">Indexed</option><option value="failed">Failed</option><option value="processing">Processing</option></select></label>
     </div>
     <div className="document-list">
       {visibleDocs.length ? visibleDocs.map((doc) => <article className="document-row" key={doc.id}>
         <span className="document-icon"><FileText size={19} /></span><div className="document-info"><strong title={doc.name}>{doc.name}</strong><small>{String(doc.file_type || "").toUpperCase()} · {formatBytes(doc.size_bytes)} · Added {formatDate(doc.created_at)}</small></div>
-        <div className="document-chunks"><strong>{doc.chunks || 0}</strong><small>chunks</small></div>
+        <div className="document-chunks"><strong>{doc.chunks || 0}</strong><small>passages</small></div>
         <span className={"status-badge status-" + (doc.status || "unknown")}>{doc.status || "unknown"}</span>
         <button type="button" className="icon-button danger-button" title={"Delete " + doc.name} aria-label={"Delete " + doc.name} onClick={() => onDelete(doc.id)}><Trash2 size={16} /></button>
       </article>) : <EmptyState icon={Database} title={filter === "all" ? "No documents yet" : "No matching documents"} detail={filter === "all" ? "Choose a file or drop one above. Your source text stays in your own workspace." : "Change the filter to see other document statuses."} />}
@@ -407,11 +440,11 @@ function KnowledgeBase({ docs, onUpload, uploading, onDelete }) {
 
 function EvaluationLab({ runs, stats }) {
   const metrics = [
-    { label: "Overall quality", key: "overall_score", icon: Gauge },
-    { label: "Answer relevance", key: "answer_relevance", icon: Search },
-    { label: "Faithfulness", key: "faithfulness", icon: ShieldCheck },
-    { label: "Context precision", key: "context_precision", icon: FileSearch },
-    { label: "Completeness", key: "completeness", icon: CheckCircle2 }
+    { label: "Overall quality", key: "overall_score", icon: Gauge, description: "Combined score for each answer." },
+    { label: "Question match", key: "answer_relevance", icon: Search, description: "Did the answer address the question?" },
+    { label: "Source support", key: "faithfulness", icon: ShieldCheck, description: "Are claims backed by the files?" },
+    { label: "Search quality", key: "context_precision", icon: FileSearch, description: "Were useful passages found?" },
+    { label: "Key details", key: "completeness", icon: CheckCircle2, description: "Did the answer include important details?" }
   ];
   const average = (key) => runs.length ? Math.round(runs.reduce((sum, run) => sum + Number(run[key] || 0), 0) / runs.length) : 0;
   const avgLatency = runs.length ? Math.round(runs.reduce((sum, run) => sum + Number(run.latency_ms || 0), 0) / runs.length) : 0;
@@ -419,7 +452,7 @@ function EvaluationLab({ runs, stats }) {
     <section className="card">
       <div className="section-heading"><div><span className="section-kicker">AGGREGATED SCORES</span><h2>Answer quality metrics</h2><p>Calculated from the latest {runs.length} saved evaluation runs.</p></div><span className="tag">{runs.length} saved runs</span></div>
       {!runs.length ? <EmptyState icon={BarChart3} title="No evaluation data yet" detail="Run a question in Playground after indexing a document." /> :
-        <div className="lab-metrics">{metrics.map(({ label, key, icon: Icon }) => <article className="lab-metric-card" key={key}><div className="lab-metric-title"><span className="small-icon"><Icon size={16} /></span><span>{label}</span></div><div className="lab-metric-value">{average(key)}<small>/100</small></div><MetricBar label="Average score" value={average(key)} /></article>)}</div>}
+        <div className="lab-metrics">{metrics.map(({ label, key, icon: Icon, description }) => <article className="lab-metric-card" key={key}><div className="lab-metric-title"><span className="small-icon"><Icon size={16} /></span><span>{label}</span></div><p className="lab-metric-description">{description}</p><div className="lab-metric-value">{average(key)}<small>/100</small></div><MetricBar label="Average score" value={average(key)} /></article>)}</div>}
     </section>
     <section className="card">
       <div className="section-heading"><div><span className="section-kicker">RUN HEALTH</span><h2>Evaluation activity</h2><p>Operational indicators from saved pipeline executions.</p></div><Activity size={21} className="heading-icon" /></div>
@@ -434,7 +467,7 @@ function EvaluationLab({ runs, stats }) {
 
 function RunsPage({ runs, selectedRun, onSelect }) {
   return <section className="card runs-card">
-    <div className="section-heading"><div><span className="section-kicker">SAVED HISTORY</span><h2>Pipeline runs</h2><p>Select a run to view the generated answer, evaluator reasoning, issue list, and saved sources.</p></div><span className="tag">{runs.length} latest runs</span></div>
+    <div className="section-heading"><div><span className="section-kicker">SAVED HISTORY</span><h2>Question history</h2><p>Open an earlier question to see its answer, quality score, and the text used to answer it.</p></div><span className="tag">{runs.length} latest questions</span></div>
     {!runs.length ? <EmptyState icon={FileText} title="No runs saved yet" detail="Ask a question in Playground. Completed evaluations are saved here automatically." /> :
       <div className="run-list">{runs.map((run) => {
         const opened = selectedRun?.id === run.id;
@@ -448,12 +481,12 @@ function RunsPage({ runs, selectedRun, onSelect }) {
           {opened && <div className="run-detail">
             <div className="run-detail-answer"><h3>Generated answer</h3><p>{run.answer || "No answer was saved for this run."}</p></div>
             <div className="run-detail-metrics">{[
-              ["Relevance", run.answer_relevance], ["Faithfulness", run.faithfulness],
-              ["Context precision", run.context_precision], ["Completeness", run.completeness]
+              ["Question match", run.answer_relevance], ["Source support", run.faithfulness],
+              ["Search quality", run.context_precision], ["Key details", run.completeness]
             ].map(([name, value]) => <div key={name}><small>{name}</small><strong>{value}%</strong><span className="metric-track"><span style={{ width: Math.max(0, Math.min(100, Number(value) || 0)) + "%" }} /></span></div>)}</div>
-            <div className="reasoning-box"><ShieldCheck size={17} /><div><strong>Evaluator reasoning</strong><p>{run.reasoning || "No reasoning was saved."}</p></div></div>
+            <div className="reasoning-box"><ShieldCheck size={17} /><div><strong>Why it received this score</strong><p>{run.reasoning || "No reasoning was saved."}</p></div></div>
             {!!run.issues?.length && <div className="issues-box"><div><AlertCircle size={16} /><strong>Potential issues</strong></div><ul>{run.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></div>}
-            <div className="source-section"><div className="subheading"><div><FileSearch size={17} /><h3>Saved source passages</h3></div><span>{sources.length} source(s)</span></div>
+      <div className="source-section"><div className="subheading"><div><FileSearch size={17} /><h3>Text used to answer</h3></div><span>{sources.length} passage(s)</span></div>
               {sources.length ? sources.map((source, index) => <SourceCard key={source.id || (String(run.id) + "-" + index)} source={source} />) : <p className="muted-text">No retrieved source details were saved for this run.</p>}
             </div>
             <div className="run-detail-footer"><span><Clock3 size={14} /> {run.latency_ms} ms</span><span>Model: {run.model}</span><span>Created {formatDate(run.created_at)}</span></div>
