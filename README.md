@@ -228,22 +228,3 @@ docker run --rm -p 10000:10000 -e GEMINI_API_KEY=your_gemini_api_key rag-answer-
 ```
 
 Open <http://localhost:10000>. To keep local data between container runs, mount a persistent directory and set `VECTOR_DB_PATH` and `SQLITE_PATH` to paths inside it.
-
-## Deploy on Render
-
-`render.yaml` defines a Docker web service, a health check at `/api/health`, and a persistent disk mounted at `/var/data`. Create a Blueprint from this repository in Render and provide `GEMINI_API_KEY` when prompted.
-
-The Blueprint currently selects a Standard web service and a 2 GB persistent disk. Those are paid resources; check Render's current pricing before deploying. Persistent storage keeps the SQLite database, ChromaDB index, and embedding model cache across restarts. Automatic deploys are enabled for updates to the configured branch.
-
-## Security and data notes
-
-- This project has no login, signup, or authentication. The API and saved data belong to one shared workspace.
-- Treat uploaded files as sensitive. Anyone who can reach the app can use its document and evaluation endpoints.
-- Keep the Gemini API key in `.env` locally or in the deployment provider's secret settings. Never commit it.
-- Uploaded file types are limited to PDF, TXT, and Markdown, with a configurable per-file size limit.
-- PDF parsing extracts selectable text only. OCR is not included.
-- Deleting a document removes it from the knowledge base. Existing saved evaluations retain the source passages used at the time of each run.
-
-## License
-
-No license file is currently included. Add a `LICENSE` file before redistributing this project under an open-source license.
